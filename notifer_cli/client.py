@@ -1,7 +1,17 @@
 """HTTP client for Notifer API."""
-import requests
+import json
+from datetime import datetime, timezone
 from typing import Any, Optional
+
+import requests
+
 from .config import Config
+
+
+def parse_timestamp(value: str) -> datetime:
+    """Parse an ISO timestamp. Without a time zone it is UTC, like in the API."""
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
 class NotiferClient:
@@ -68,31 +78,44 @@ class NotiferClient:
 
         Args:
             topic: Topic name
-            since: Optional timestamp to get messages since
+            since: Optional ISO timestamp; older messages are skipped
             topic_token: Optional topic access token for private topics
 
         Yields:
-            Message events as they arrive
+            Messages as they arrive
         """
         url = f"{self.config.server}/{topic}/sse"
         params = {}
-        if since:
-            params["since"] = since
+        # The API has no time filter for streams, so older messages are skipped here
+        since_time = parse_timestamp(since) if since else None
         if topic_token:
             params["token"] = topic_token
 
         response = self.session.get(url, params=params, stream=True)
         response.raise_for_status()
 
-        # Simple SSE parsing
+        response.encoding = "utf-8"
+
+        # The stream also has "ready" and "ping" events, which are not messages
+        event = "message"
         for line in response.iter_lines(decode_unicode=True):
-            if line.startswith("data: "):
-                import json
-                data = line[6:]  # Remove "data: " prefix
+            if not line:
+                event = "message"
+            elif line.startswith("event:"):
+                event = line[6:].strip()
+            elif line.startswith("data:"):
+                data = line[5:].strip()
+                if event == "error":
+                    raise RuntimeError(data or "The server closed the stream")
+                if event != "message" or not data:
+                    continue
                 try:
-                    yield json.loads(data)
+                    message = json.loads(data)
                 except json.JSONDecodeError:
                     continue
+                if since_time and parse_timestamp(message["timestamp"]) < since_time:
+                    continue
+                yield message
 
     # API Keys
     def list_api_keys(self) -> list[dict[str, Any]]:

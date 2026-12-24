@@ -43,7 +43,7 @@ notifer publish my-topic "Hello World!"
 # With title and priority
 notifer publish alerts "Server is down!" \
   --title "Alert" \
-  --priority 5 \
+  --priority 1 \
   --tags urgent,server
 
 # With markdown
@@ -56,9 +56,6 @@ notifer publish deployments "# Deploy Success\n\n**Status**: ✅" \
 ```bash
 # Subscribe and print to console
 notifer subscribe my-topic
-
-# Subscribe to multiple topics
-notifer subscribe alerts,deployments
 
 # Save to file
 notifer subscribe my-topic --output messages.jsonl
@@ -101,7 +98,7 @@ notifer publish <topic> <message> [OPTIONS]
 
 Options:
   -t, --title TEXT        Message title
-  -p, --priority INTEGER  Priority (1-5, default: 3)
+  -p, --priority INTEGER  Priority, 1 (most important) to 5, default: 3
   --tags TEXT             Comma-separated tags
   --api-key TEXT          API key for authentication
   --topic-token TEXT      Topic access token for private topics
@@ -111,11 +108,11 @@ Options:
 ### Subscribing
 
 ```bash
-notifer subscribe <topics> [OPTIONS]
+notifer subscribe <topic> [OPTIONS]
 
 Options:
   -o, --output PATH      Save messages to file (JSONL format)
-  --since TEXT            Only show messages since timestamp
+  --since TEXT            Skip messages older than this ISO timestamp
   --api-key TEXT          API key for authentication
   --topic-token TEXT      Topic access token for private topics
   --server TEXT           Override server URL
@@ -234,7 +231,7 @@ if [ $? -eq 0 ]; then
     --api-key "$API_KEY"
 else
   notifer publish deployments "Deploy failed!" \
-    --priority 5 \
+    --priority 1 \
     --tags deployment,failure \
     --api-key "$API_KEY"
 fi
@@ -247,7 +244,7 @@ fi
 # monitor.sh
 
 # Subscribe to alerts and log to file
-notifer subscribe alerts,errors \
+notifer subscribe alerts \
   --output /var/log/notifer-alerts.jsonl \
   --api-key noti_abc123...
 ```
@@ -288,7 +285,7 @@ jobs:
         if: failure()
         run: |
           notifer publish deployments "Deploy failed!" \
-            --priority 5 \
+            --priority 1 \
             --api-key ${{ secrets.NOTIFER_API_KEY }}
 ```
 

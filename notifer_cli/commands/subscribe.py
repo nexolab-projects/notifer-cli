@@ -1,13 +1,11 @@
 """Subscribe command."""
 import click
 import json
-from datetime import datetime
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
-from rich.live import Live
-from rich.table import Table
 
-from ..client import NotiferClient
+from ..client import NotiferClient, parse_timestamp
 from ..config import Config
 
 console = Console()
@@ -25,17 +23,18 @@ def subscribe(topics, output, since, api_key, topic_token, server, json_output):
     """
     Subscribe to topics and receive messages in real-time.
 
-    TOPICS can be a single topic or comma-separated list.
+    TOPICS is the name of a topic. From a comma-separated list only the first is used.
     For private topics, use --topic-token with a topic access token.
 
     \b
     Examples:
       notifer subscribe my-topic
-      notifer subscribe alerts,deployments
       notifer subscribe my-topic --output messages.jsonl
       notifer subscribe my-topic --since 2025-01-01T00:00:00Z
       notifer subscribe private-topic --topic-token tk_abc123
     """
+    output_file = None
+    message_count = 0
     try:
         # Load config
         config = Config.load()
@@ -50,7 +49,6 @@ def subscribe(topics, output, since, api_key, topic_token, server, json_output):
         topic_list = [t.strip() for t in topics.split(",")]
 
         # Open output file if specified
-        output_file = None
         if output:
             output_file = open(output, "a")
 
@@ -75,7 +73,6 @@ def subscribe(topics, output, since, api_key, topic_token, server, json_output):
             )
 
         # Subscribe and process messages
-        message_count = 0
         for message in client.subscribe(topic, since=since, topic_token=topic_token):
             message_count += 1
 
@@ -86,21 +83,22 @@ def subscribe(topics, output, since, api_key, topic_token, server, json_output):
 
             # Output message
             if json_output:
-                console.print(json.dumps(message))
+                # Not through rich: it would wrap long lines and break the JSON
+                click.echo(json.dumps(message))
             else:
                 # Format message nicely
-                timestamp = datetime.fromisoformat(message["timestamp"].replace("Z", "+00:00"))
+                timestamp = parse_timestamp(message["timestamp"])
                 formatted_time = timestamp.strftime("%Y-%m-%d %H:%M:%S")
 
-                title_text = message.get("title", "")
+                title_text = escape(message.get("title") or "")
                 priority_text = f"P{message.get('priority', 3)}"
-                tags_text = ", ".join(message.get("tags", []))
+                tags_text = escape(", ".join(message.get("tags") or []))
 
-                # Priority color
+                # Priority color: 1 is the most important
                 priority = message.get("priority", 3)
-                if priority >= 5:
+                if priority <= 1:
                     priority_color = "red"
-                elif priority >= 4:
+                elif priority == 2:
                     priority_color = "yellow"
                 else:
                     priority_color = "blue"
@@ -112,7 +110,7 @@ def subscribe(topics, output, since, api_key, topic_token, server, json_output):
                 header += f" [dim]({formatted_time})[/dim]"
 
                 console.print(f"\n{header}")
-                console.print(message["message"])
+                console.print(message["message"], markup=False)
 
                 if tags_text:
                     console.print(f"[dim]Tags: {tags_text}[/dim]")

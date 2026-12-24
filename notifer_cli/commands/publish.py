@@ -13,7 +13,7 @@ console = Console()
 @click.argument("topic")
 @click.argument("message")
 @click.option("--title", "-t", help="Message title")
-@click.option("--priority", "-p", type=int, default=3, help="Priority (1-5, default: 3)")
+@click.option("--priority", "-p", type=int, default=3, help="Priority, 1 (most important) to 5, default: 3")
 @click.option("--tags", help="Comma-separated tags")
 @click.option("--api-key", help="API key for authentication")
 @click.option("--topic-token", help="Topic access token for private topics")
@@ -28,7 +28,7 @@ def publish(topic, message, title, priority, tags, api_key, topic_token, server)
     \b
     Examples:
       notifer publish my-topic "Hello World!"
-      notifer publish alerts "Server down!" --priority 5 --tags urgent,server
+      notifer publish alerts "Server down!" --priority 1 --tags urgent,server
       notifer publish deploy "# Success\\n\\n**Deployed** v1.2.3" --title "Deploy"
       notifer publish private-topic "Secret" --topic-token tk_abc123
     """

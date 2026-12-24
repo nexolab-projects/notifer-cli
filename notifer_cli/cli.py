@@ -8,7 +8,7 @@ console = Console()
 
 
 @click.group()
-@click.version_option(version="1.1.0", prog_name="notifer")
+@click.version_option(version="1.1.1", prog_name="notifer")
 @click.pass_context
 def cli(ctx):
     """
